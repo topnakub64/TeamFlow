@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer-when-downgrade">
+<title>E-Filing ระบบติดตามงาน</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;width:100%;overflow:hidden;background:#EAF0FF;font-family:'Noto Sans Thai','Sarabun',Tahoma,sans-serif}
+  #wrap{display:flex;flex-direction:column;height:100%}
+  iframe{flex:1;width:100%;border:0;display:block;background:#EAF0FF}
+  /* แถบขออนุญาตแจ้งเตือน (ต้องกดจากหน้านี้ เพราะเบราว์เซอร์ไม่ให้ขอสิทธิ์จากภายใน iframe ข้ามโดเมน) */
+  #perm{display:none;align-items:center;gap:12px;padding:10px 18px;background:#E7EEFF;border-bottom:1px solid #C9D8F8;color:#1E3F8A;font-size:14px;flex-wrap:wrap}
+  #perm.on{display:flex}
+  #perm span{flex:1;min-width:220px}
+  #perm button{border:0;border-radius:8px;padding:7px 16px;font:inherit;font-weight:600;cursor:pointer}
+  #perm .ok{background:#2563EB;color:#fff}#perm .no{background:#fff;color:#334155;border:1px solid #C9D8F8}
+  /* หน้าโหลด */
+  #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#EAF0FF;color:#475569;z-index:5;transition:opacity .25s}
+  #load.off{opacity:0;pointer-events:none}
+  .sp{width:44px;height:44px;border:4px solid #D5E2FB;border-top-color:#2563EB;border-radius:50%;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  #slow{display:none;text-align:center;font-size:14px;max-width:420px;padding:0 16px}
+  #slow a{color:#2563EB;font-weight:600}
+  .logo{font-size:34px;font-weight:800;font-style:italic;letter-spacing:-1px;color:#0A0A0F}.logo i{color:#2563EB}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="perm"><span>ต้องการให้ระบบแจ้งเตือนงานบนหน้าจอ (Desktop Notification) หรือไม่? ใช้ได้เมื่อเปิดหน้านี้ค้างไว้</span>
+    <button class="ok" id="permOk">อนุญาต</button><button class="no" id="permNo">ไม่ต้องแจ้ง</button></div>
+  <iframe id="app"
+    src="https://script.google.com/macros/s/AKfycbw5SpHULjQpU6lMm3RqHl6sL10PaKaUaC1TDZE-vZPQN_e4P7M-6Snw0AjEbj-JMVQBEw/exec"
+    title="ระบบติดตามงาน"
+    allow="clipboard-read; clipboard-write; fullscreen"
+    referrerpolicy="no-referrer-when-downgrade"></iframe>
+</div>
+<div id="load"><div class="logo">E<i>-Filing</i></div><div class="sp"></div><div>กำลังเปิดระบบ...</div>
+  <div id="slow">ใช้เวลานานกว่าปกติ หากหน้าไม่ขึ้น ลอง<a id="direct" target="_blank" rel="noopener">เปิดระบบในแท็บใหม่</a></div></div>
+
+<script>
+(function () {
+  var frame = document.getElementById('app');
+  document.getElementById('direct').href = frame.src;
+
+  /* ----- หน้าโหลด ----- */
+  var load = document.getElementById('load');
+  frame.addEventListener('load', function () { load.classList.add('off'); setTimeout(function () { load.style.display = 'none'; }, 300); });
+  setTimeout(function () { var s = document.getElementById('slow'); if (!load.classList.contains('off')) s.style.display = 'block'; }, 12000);
+
+  /* ----- สะพานแจ้งเตือนเดสก์ท็อป (ระบบใน iframe ส่งข้อความมาที่หน้านี้) ----- */
+  var perm = function () { return ('Notification' in window) ? Notification.permission : 'unsupported'; };
+  var bar = document.getElementById('perm'), lastSrc = null, lastOrigin = '*';
+  function allowed(o) { return o === 'null' || /^https:\/\/script\.google\.com$/.test(o) || /\.googleusercontent\.com$/.test(o); }
+  function reply() { if (lastSrc) { try { lastSrc.postMessage({ src: 'efiling-host', type: 'perm-state', state: perm() }, lastOrigin); } catch (e) { } } }
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || d.src !== 'efiling' || !allowed(e.origin)) return;
+    lastSrc = e.source; lastOrigin = e.origin === 'null' ? '*' : e.origin;
+    if (d.type === 'hello') reply();
+    else if (d.type === 'perm') { if (perm() === 'default') bar.classList.add('on'); else reply(); }
+    else if (d.type === 'notify' && perm() === 'granted') {
+      try { var n = new Notification(String(d.title || 'ระบบติดตามงาน'), { body: String(d.body || '') }); n.onclick = function () { window.focus(); n.close(); }; } catch (x) { }
+    }
+  });
+  document.getElementById('permOk').onclick = function () {
+    try { Notification.requestPermission().then(function () { bar.classList.remove('on'); reply(); }); } catch (e) { bar.classList.remove('on'); reply(); }
+  };
+  document.getElementById('permNo').onclick = function () { bar.classList.remove('on'); };
+})();
+</script>
+</body>
+</html>
